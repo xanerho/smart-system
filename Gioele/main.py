@@ -1,6 +1,7 @@
 from machine import Pin,ADC,PWM,I2C
 from ssd1306 import SSD1306_I2C
-from utime import sleep_ms,sleep
+from utime import sleep_ms,sleep,localtime,time
+from ntptime import settime
 from network import WLAN,STA_IF
 import urequests
 
@@ -68,6 +69,7 @@ def post():
 
 def boot():
     # post()
+    wifihandler()
     oled.fill(0)
     oled.text(" Connecting to: ",0,8)
     oled.show()
@@ -77,6 +79,7 @@ def boot():
         oled.show()
         meow=wifihandler(i,15)
         if meow==0:
+            clock(True)
             oled.fill_rect(0,8,128,8,0)
             oled.text(" Connected to:  ",0,8)
             oled.show()
@@ -87,8 +90,9 @@ def boot():
             break
     else:
         print("Wi-Fi Connection Failed. Shutting Down")
-    oled.fill(0)
-    oled.show()
+        oled.fill(0)
+        oled.show()
+        return -1
     idle()
     print("yippie")
 
@@ -127,9 +131,10 @@ def idle(intervals=6): #basis voor om de 5 minuten checken en data printen alvas
     for _ in range(intervals): #6 cycles van 300s (5m) is half uur voor nu
         data=readhw(0,1,1,2)
         packet={}
-        packet["Lichtniveau"]=round(data[0],1) #approx lux
-        packet["Temperatuur"]=round(data[1],1) #approx ℃
-        packet["Motion Sensor"]=data[2] #pir activiteit
+        packet["gemeten_op"]=clock()
+        packet["licht"]=round(data[0],1) #approx lux
+        packet["temperatuur"]=round(data[1],1) #approx ℃
+        packet["beweging"]=data[2] #pir activiteit
         print(packet) #nog te sturen ipv printen
         sleep(300)
 
@@ -170,5 +175,13 @@ def wifihandler(meow=-1,wait=10):
         else:
             return -1 #bij langer dan "wait" gewacht
     return 0
+
+def clock(firstrun=False):
+    if firstrun==True:
+        settime()
+    else:
+        meow=localtime(time())
+        woof=f"{meow[0]}-{meow[1]:02d}-{meow[2]:02d}T{meow[3]:02d}:{meow[4]:02d}:{meow[5]:02d}Z"
+        return woof
 
 boot()
